@@ -99,6 +99,10 @@ export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
     adapter,
+    transactionOptions: {
+      maxWait: 15000,
+      timeout: 30000,
+    },
     log: env.IS_DEVELOPMENT
       ? [
           { emit: 'event', level: 'error' },

@@ -37,6 +37,7 @@ export const listProductsQuerySchema = paginationQuerySchema.extend({
   search: z.string().trim().max(150).optional(),
   category: z.string().trim().min(1).optional(),
   brand: z.string().trim().min(1).optional(),
+  seller: z.string().trim().min(1).optional(),
   minPrice: z.coerce.number().min(0).optional(),
   maxPrice: z.coerce.number().min(0).optional(),
   minRating: z.coerce.number().min(0).max(5).optional(),

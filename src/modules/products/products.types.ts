@@ -44,6 +44,13 @@ export interface ProductView {
   lowStockThreshold: number;
   category: { id: string; name: string; slug: string };
   brand: { id: string; name: string; slug: string } | null;
+  seller: {
+    id: string;
+    sellerCode: string;
+    storeName: string;
+    storeSlug: string;
+    logoUrl: string | null;
+  } | null;
   status: ProductStatus;
   isFeatured: boolean;
   averageRating: number;

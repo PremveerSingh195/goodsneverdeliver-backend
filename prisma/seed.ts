@@ -57,10 +57,14 @@ async function seedUser(params: {
 
 async function main(): Promise<void> {
   // 1. Seed Users
+  const adminEmail = process.env.PLATFORM_ADMIN_EMAIL?.trim().toLowerCase() || 'admin@acmestore.dev';
+  const adminPassword = process.env.PLATFORM_ADMIN_PASSWORD || 'Admin@123456';
+  const adminName = process.env.PLATFORM_ADMIN_NAME?.trim() || 'Store Administrator';
+
   const adminUser = await seedUser({
-    email: 'admin@acmestore.dev',
-    name: 'Store Administrator',
-    password: 'Admin@123456',
+    email: adminEmail,
+    name: adminName,
+    password: adminPassword,
     role: UserRole.ADMIN,
     phone: '+919800000001',
   });

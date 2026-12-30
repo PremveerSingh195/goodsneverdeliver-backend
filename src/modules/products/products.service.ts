@@ -37,6 +37,19 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const productInclude = {
   category: { select: { id: true, name: true, slug: true } },
   brand: { select: { id: true, name: true, slug: true } },
+  seller: {
+    select: {
+      id: true,
+      sellerCode: true,
+      store: {
+        select: {
+          storeName: true,
+          storeSlug: true,
+          logoUrl: true,
+        },
+      },
+    },
+  },
   images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] },
   variants: { orderBy: { createdAt: 'asc' } },
   attributes: { orderBy: { sortOrder: 'asc' } },
@@ -60,6 +73,15 @@ function serializeProduct(product: ProductWithRelations): ProductView {
     lowStockThreshold: product.lowStockThreshold,
     category: product.category,
     brand: product.brand,
+    seller: product.seller?.store
+      ? {
+          id: product.seller.id,
+          sellerCode: product.seller.sellerCode,
+          storeName: product.seller.store.storeName,
+          storeSlug: product.seller.store.storeSlug,
+          logoUrl: product.seller.store.logoUrl,
+        }
+      : null,
     status: product.status,
     isFeatured: product.isFeatured,
     averageRating: decimalToNumber(product.averageRating),
@@ -210,24 +232,68 @@ export class ProductsService {
       brandId = brand.id;
     }
 
+    let sellerId: string | undefined;
+    if (query.seller) {
+      const isUuid = UUID_REGEX.test(query.seller);
+      const seller = await prisma.seller.findFirst({
+        where: {
+          ...(isPublicQuery ? { status: SellerAccountStatus.ACTIVE } : {}),
+          ...(isUuid
+            ? { id: query.seller }
+            : {
+                OR: [
+                  { store: { storeSlug: query.seller } },
+                  { sellerCode: query.seller },
+                ],
+              }),
+        },
+        select: { id: true },
+      });
+      if (!seller) {
+        return { products: [], total: 0 };
+      }
+      sellerId = seller.id;
+    }
+
+    const andConditions: Prisma.ProductWhereInput[] = [];
+    if (options?.status) {
+      andConditions.push({ status: options.status });
+    } else if (!options?.includeNonActive) {
+      andConditions.push(PUBLIC_STOREFRONT_FILTER);
+    }
+
+    if (searchTerm) {
+      andConditions.push({
+        OR: [
+          { name: { contains: searchTerm, mode: 'insensitive' } },
+          { shortDescription: { contains: searchTerm, mode: 'insensitive' } },
+          { description: { contains: searchTerm, mode: 'insensitive' } },
+          { sku: { contains: searchTerm, mode: 'insensitive' } },
+        ],
+      });
+    }
+
+    if (query.inStock === true) {
+      andConditions.push({
+        OR: [
+          {
+            variants: {
+              some: { isActive: true, stockQuantity: { gt: 0 } },
+            },
+          },
+          {
+            variants: { none: {} },
+            stockQuantity: { gt: 0 },
+          },
+        ],
+      });
+    }
+
     const where: Prisma.ProductWhereInput = {
-      ...(options?.status
-        ? { status: options.status }
-        : options?.includeNonActive
-          ? {}
-          : PUBLIC_STOREFRONT_FILTER),
-      ...(searchTerm
-        ? {
-            OR: [
-              { name: { contains: searchTerm, mode: 'insensitive' } },
-              { shortDescription: { contains: searchTerm, mode: 'insensitive' } },
-              { description: { contains: searchTerm, mode: 'insensitive' } },
-              { sku: { contains: searchTerm, mode: 'insensitive' } },
-            ],
-          }
-        : {}),
+      ...(andConditions.length > 0 ? { AND: andConditions } : {}),
       ...(categoryIds ? { categoryId: { in: categoryIds } } : {}),
       ...(brandId ? { brandId } : {}),
+      ...(sellerId ? { sellerId } : {}),
       ...(query.minPrice !== undefined || query.maxPrice !== undefined
         ? {
             price: {
@@ -238,21 +304,6 @@ export class ProductsService {
         : {}),
       ...(query.minRating !== undefined ? { averageRating: { gte: query.minRating } } : {}),
       ...(query.featured !== undefined ? { isFeatured: query.featured } : {}),
-      ...(query.inStock === true
-        ? {
-            OR: [
-              {
-                variants: {
-                  some: { isActive: true, stockQuantity: { gt: 0 } },
-                },
-              },
-              {
-                variants: { none: {} },
-                stockQuantity: { gt: 0 },
-              },
-            ],
-          }
-        : {}),
     };
 
     const [rows, total] = await Promise.all([
@@ -372,8 +423,15 @@ export class ProductsService {
     const rows = await prisma.product.findMany({
       where: {
         id: { not: base.id },
-        ...PUBLIC_STOREFRONT_FILTER,
-        OR: [{ categoryId: base.categoryId }, ...(base.brandId ? [{ brandId: base.brandId }] : [])],
+        AND: [
+          PUBLIC_STOREFRONT_FILTER,
+          {
+            OR: [
+              { categoryId: base.categoryId },
+              ...(base.brandId ? [{ brandId: base.brandId }] : []),
+            ],
+          },
+        ],
       },
       include: productInclude,
       orderBy: [{ soldCount: 'desc' }, { averageRating: 'desc' }],

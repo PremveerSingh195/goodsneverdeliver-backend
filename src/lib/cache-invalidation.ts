@@ -4,7 +4,7 @@ import { cacheDelete, cacheDeleteByPattern } from './redis.js';
 export async function invalidateProductCaches(productId?: string, slug?: string): Promise<void> {
   const deletions: Array<Promise<void>> = [
     cacheDeleteByPattern(`${CACHE_KEYS.PRODUCTS_LIST_PREFIX}*`),
-    cacheDelete(CACHE_KEYS.FEATURED_PRODUCTS),
+    cacheDeleteByPattern(`${CACHE_KEYS.FEATURED_PRODUCTS}*`),
   ];
   if (productId) {
     deletions.push(cacheDelete(`${CACHE_KEYS.PRODUCT_DETAIL_PREFIX}${productId}`));

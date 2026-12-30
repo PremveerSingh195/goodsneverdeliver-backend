@@ -42,6 +42,7 @@ const envSchema = z
 
     REDIS_URL: z.string().min(1, 'REDIS_URL is required').default('redis://localhost:6379'),
     RUN_WORKERS_IN_PROCESS: booleanString,
+    ALLOW_OPTIONAL_INTEGRATIONS: booleanString,
 
     BETTER_AUTH_SECRET: z
       .string()
@@ -72,7 +73,7 @@ const envSchema = z
       .default('info'),
   })
   .superRefine((data, ctx) => {
-    if (data.NODE_ENV === 'production') {
+    if (data.NODE_ENV === 'production' && !data.ALLOW_OPTIONAL_INTEGRATIONS) {
       const requiredInProd: Array<[keyof typeof data, string]> = [
         ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_CLOUD_NAME is required in production'],
         ['CLOUDINARY_API_KEY', 'CLOUDINARY_API_KEY is required in production'],

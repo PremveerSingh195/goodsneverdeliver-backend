@@ -27,9 +27,10 @@ ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
-# Copy compiled app + AWS RDS TLS CA bundle
+# Copy compiled app + AWS RDS TLS CA bundle + OpenAPI spec
 COPY --from=builder /app/dist ./dist
 COPY certs ./certs
+COPY docs ./docs
 
 # Run as non-root user for container security
 USER node

@@ -6,7 +6,6 @@ dist
 !.env.example
 tests
 coverage
-docs
 *.log
 .DS_Store
 src/generated
